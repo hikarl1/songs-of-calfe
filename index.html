@@ -674,6 +674,7 @@
         }
         if (Array.isArray(saved.listenHistory) && saved.listenHistory.length) {
           listenHistory = saved.listenHistory.filter((i) => TRACKS[i]).slice(0, 3);
+          totalListenedCount = listenHistory.length;
         }
         if (typeof saved.ytApiKey === "string") {
           ytApiKey = saved.ytApiKey;
@@ -828,9 +829,10 @@
         }
         html += `</div></div>`;
       });
-
+      
       $("shelvesContainer").innerHTML = html;
-      if (typeof renderFavorites === "function") renderFavorites();
+      renderFavoritesBar();
+    }
     }
 
     function renderFavoritesBar() {
@@ -988,14 +990,14 @@
     }
 
     // Tambahkan fungsi helper ini tepat di bawah updateChalkboardMood()
-    async function applyAiChalkboard(tracksList, isFirstSingle) {
+   async function applyAiChalkboard(tracksList, isFirstSingle) {
       const songDesc = tracksList
         .map((t) => `"${t.title}"${t.artist ? ` by ${t.artist}` : ""}`)
         .join(", ");
 
       const prompt = isFirstSingle
-        ? `You're a cozy, quirky coffee shop barista reading the customer's first song today: ${songDesc}. Invent a fun coffee drink special name ("title", max 5 words) and a playful, casual barista one-liner with light slang ("summary", max 22 words) matching the ACTUAL mood/vibe of that song. Return ONLY JSON: {"title":"...","summary":"..."}`
-        : `You're a cozy, quirky coffee shop barista summarizing the customer's last 3 songs: ${songDesc}. Invent a fun coffee drink special name ("title", max 5 words) and a playful, casual barista one-liner with light slang ("summary", max 24 words) capturing the ACTUAL vibe of those 3 songs together. Return ONLY JSON: {"title":"...","summary":"..."}`;
+        ? `You're a cozy, quirky coffee shop barista reading the customer's first song today: ${songDesc}. Invent a fun coffee drink special name ("title", max 5 words) and a playful, casual barista one-liner with light slang ("summary", max 22 words) matching the ACTUAL mood/vibe of that song. Return ONLY valid JSON: {"title":"...","summary":"..."}`
+        : `You're a cozy, quirky coffee shop barista summarizing the customer's last 3 songs: ${songDesc}. Invent a fun coffee drink special name ("title", max 5 words) and a playful, casual barista one-liner with light slang ("summary", max 24 words) capturing the ACTUAL vibe of those 3 songs together. Return ONLY valid JSON: {"title":"...","summary":"..."}`;
 
       try {
         const res = await fetch(
@@ -1010,16 +1012,22 @@
           }
         );
         const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        const parsed = JSON.parse(rawText);
-        if (parsed.title && parsed.summary) {
-          $("vibeBrewTitle").textContent = parsed.title;
-          $("vibeSummaryText").textContent = parsed.summary;
-          return;
+        if (data.error) {
+          showToast(`Gemini API error: ${data.error.message}`);
+        } else {
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+          const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+          if (parsed.title && parsed.summary) {
+            $("vibeBrewTitle").textContent = parsed.title;
+            $("vibeSummaryText").textContent = parsed.summary;
+            return;
+          }
         }
-      } catch (err) {}
+      } catch (err) {
+        showToast("Could not reach Gemini AI—using house blend fallback.");
+      }
 
-      // Fallback kalau request gagal / offline
       const mood = tracksList[0].mood || inferTrackMood(tracksList[0].title);
       const fallback = MOOD_PROFILES[mood] || MOOD_PROFILES.eclectic;
       $("vibeBrewTitle").textContent = fallback.title;
