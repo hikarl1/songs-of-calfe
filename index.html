@@ -645,6 +645,7 @@
     let favorites = {};
     let recentIndices = [];
     let listenHistory = [];
+    let totalListenedCount = 0;
     let ytPlayer = null;
     let ytReady = false;
     let ytActiveForTrack = false;
@@ -664,7 +665,7 @@
           recentIndices = saved.recentIndices.filter((i) => TRACKS[i]);
         }
         if (Array.isArray(saved.listenHistory) && saved.listenHistory.length) {
-          listenHistory = saved.listenHistory.filter((i) => TRACKS[i]).slice(0, 7);
+          listenHistory = saved.listenHistory.filter((i) => TRACKS[i]).slice(0, 3);
         }
         if (typeof saved.ytApiKey === "string") {
           ytApiKey = saved.ytApiKey;
@@ -912,9 +913,32 @@
     }
 
     function updateChalkboardMood() {
-      const lastSeven = listenHistory.slice(0, 7);
+      if (!listenHistory.length) {
+        $("vibeBrewTitle").textContent = "House Blend · Waiting for First Pour";
+        $("vibeSummaryText").textContent = "Toss a track into your cup and press ON—I’ll read your music taste right off the steam.";
+        return;
+      }
+
+      // 1. Jika baru 1 atau 2 lagu pertama: langsung pakai mood lagu pertama yang didengar
+      if (totalListenedCount < 3) {
+        const firstIdx = listenHistory[listenHistory.length - 1];
+        const firstTrack = TRACKS[firstIdx];
+        if (!firstTrack) return;
+        const firstMood = firstTrack.mood || inferTrackMood(firstTrack.title);
+        const profile = MOOD_PROFILES[firstMood] || MOOD_PROFILES.eclectic;
+        $("vibeBrewTitle").textContent = profile.title;
+        $("vibeSummaryText").textContent = profile.summary;
+        return;
+      }
+
+      // 2. Setelah 3 lagu ke atas: hanya update tiap kelipatan 3 lagu (ke-3, ke-6, ke-9, dst.)
+      if (totalListenedCount % 3 !== 0) {
+        return;
+      }
+
+      const lastThree = listenHistory.slice(0, 3);
       const counts = {};
-      lastSeven.forEach((idx) => {
+      lastThree.forEach((idx) => {
         const track = TRACKS[idx];
         if (!track) return;
         const m = track.mood || inferTrackMood(track.title);
@@ -930,7 +954,7 @@
         }
       });
 
-      if (topCount <= 2 && Object.keys(counts).length >= 4) {
+      if (topCount <= 1) {
         topMood = "eclectic";
       }
 
@@ -963,7 +987,8 @@
 
       const tIdx = queue[slotIdx];
       recentIndices = [tIdx, ...recentIndices.filter((x) => x !== tIdx)].slice(0, 8);
-      listenHistory = [tIdx, ...listenHistory].slice(0, 7);
+      listenHistory = [tIdx, ...listenHistory].slice(0, 3);
+      totalListenedCount++;
       saveState();
 
       const track = TRACKS[tIdx];
