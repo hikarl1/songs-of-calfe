@@ -591,144 +591,21 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "songs_of_calfe_v1";
+    const STORAGE_KEY = "songs_of_calfe_v2";
 
-    const DEFAULT_TRACKS = [
-      {
-        id: "t0",
-        title: "Caramel Rain",
-        artist: "Mellow Moon",
-        duration: 184,
-        ytId: "jfKfPfyJRdk",
-        mood: "rainy",
-        thumb: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg"
-      },
-      {
-        id: "t1",
-        title: "Morning Brew",
-        artist: "Cafe Bloom",
-        duration: 162,
-        ytId: "5qap5aO4i9A",
-        mood: "morning",
-        thumb: "https://i.ytimg.com/vi/5qap5aO4i9A/hqdefault.jpg"
-      },
-      {
-        id: "t2",
-        title: "Boba Nights",
-        artist: "Tapioca Club",
-        duration: 198,
-        ytId: "4xDzrJKXOOY",
-        mood: "sweet",
-        thumb: "https://i.ytimg.com/vi/4xDzrJKXOOY/hqdefault.jpg"
-      },
-      {
-        id: "t3",
-        title: "Milk & Honey",
-        artist: "Sunday Static",
-        duration: 171,
-        ytId: "DWcJFNfaw9c",
-        mood: "sweet",
-        thumb: "https://i.ytimg.com/vi/DWcJFNfaw9c/hqdefault.jpg"
-      },
-      {
-        id: "t4",
-        title: "Pumpkin Spice",
-        artist: "Leaf Fall",
-        duration: 155,
-        ytId: "lTRiuFIWV54",
-        mood: "cozy",
-        thumb: "https://i.ytimg.com/vi/lTRiuFIWV54/hqdefault.jpg"
-      },
-      {
-        id: "t5",
-        title: "Marshmallow Sky",
-        artist: "Soft Clouds",
-        duration: 205,
-        ytId: "rUxyKA_-grg",
-        mood: "rainy",
-        thumb: "https://i.ytimg.com/vi/rUxyKA_-grg/hqdefault.jpg"
-      },
-      {
-        id: "t6",
-        title: "Cinnamon Sun",
-        artist: "Warm Tones",
-        duration: 166,
-        ytId: "kgx4GaKwWwo",
-        mood: "morning",
-        thumb: "https://i.ytimg.com/vi/kgx4GaKwWwo/hqdefault.jpg"
-      },
-      {
-        id: "t7",
-        title: "Cream Soda",
-        artist: "Fizz Kid",
-        duration: 179,
-        ytId: "1fueZCTYfbA",
-        mood: "sweet",
-        thumb: "https://i.ytimg.com/vi/1fueZCTYfbA/hqdefault.jpg"
-      },
-      {
-        id: "t8",
-        title: "Latte Letters",
-        artist: "Dear Barista",
-        duration: 188,
-        ytId: "7NOS44sHpFs",
-        mood: "morning",
-        thumb: "https://i.ytimg.com/vi/7NOS44sHpFs/hqdefault.jpg"
-      },
-      {
-        id: "t9",
-        title: "Slow Espresso",
-        artist: "Late Shift",
-        duration: 210,
-        ytId: "n61ULEU7CO0",
-        mood: "focus",
-        thumb: "https://i.ytimg.com/vi/n61ULEU7CO0/hqdefault.jpg"
-      },
-      {
-        id: "t10",
-        title: "Cocoa Window",
-        artist: "Rainy Lane",
-        duration: 160,
-        ytId: "jfKfPfyJRdk",
-        mood: "rainy",
-        thumb: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg"
-      },
-      {
-        id: "t11",
-        title: "Rooftop Cafe",
-        artist: "Evening Pour",
-        duration: 192,
-        ytId: "h2zm7jD1R6s",
-        mood: "focus",
-        thumb: "https://i.ytimg.com/vi/h2zm7jD1R6s/hqdefault.jpg"
-      }
-    ];
+    // Kosongkan lagu bawaan—bakal terisi otomatis pas kamu search atau + Link
+    const DEFAULT_TRACKS = [];
 
     let TRACKS = [...DEFAULT_TRACKS];
     let ytApiKey = "";
     let searchDebounceTimer = null;
 
+    // 4 slot playlist kosong dengan label "--"
     const PLAYLISTS = [
-      {
-        name: "Morning Cafe",
-        cover: "https://i.ytimg.com/vi/5qap5aO4i9A/hqdefault.jpg",
-        indices: [1, 0, 8, 11]
-      },
-      {
-        name: "Rainy Day",
-        cover: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
-        indices: [0, 5, 9, 3]
-      },
-      {
-        name: "Study Beans",
-        cover: "https://i.ytimg.com/vi/n61ULEU7CO0/hqdefault.jpg",
-        indices: [9, 6, 2, 11]
-      },
-      {
-        name: "Sweet Tooth",
-        cover: "https://i.ytimg.com/vi/4xDzrJKXOOY/hqdefault.jpg",
-        indices: [2, 4, 7, 3]
-      }
+      { name: "--", cover: "", indices: [] },
+      { name: "--", cover: "", indices: [] },
+      { name: "--", cover: "", indices: [] },
+      { name: "--", cover: "", indices: [] }
     ];
 
     const MOOD_PROFILES = {
