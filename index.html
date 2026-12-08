@@ -579,6 +579,13 @@
         placeholder="AIzaSy..."
         class="w-full font-bold text-xs px-3.5 py-2.5 rounded-xl border-2 border-[var(--brown)] bg-[var(--cream-soft)] text-[var(--ink)] mb-3"
       />
+      <label class="block text-xs font-extrabold text-[var(--brown)] mt-2 mb-1" for="geminiApiKeyInput">Gemini API Key (for AI Chalkboard)</label>
+      <input
+        id="geminiApiKeyInput"
+        type="password"
+        placeholder="AIzaSy..."
+        class="w-full font-bold text-xs px-3.5 py-2.5 rounded-xl border-2 border-[var(--brown)] bg-[var(--cream-soft)] text-[var(--ink)] mb-3"
+      />
       <div class="flex items-center justify-end gap-2">
         <button id="clearApiKeyBtn" type="button" class="text-xs font-extrabold px-3 py-2 rounded-xl border-2 border-[var(--brown)] bg-[var(--cream-soft)] text-[var(--brown)] cursor-pointer">
           Clear Key
@@ -598,6 +605,7 @@
 
     let TRACKS = [...DEFAULT_TRACKS];
     let ytApiKey = "";
+    let geminiApiKey = "";
     let searchDebounceTimer = null;
 
     // 4 slot playlist kosong dengan label "--"
@@ -670,6 +678,9 @@
         if (typeof saved.ytApiKey === "string") {
           ytApiKey = saved.ytApiKey;
         }
+        if (typeof saved.geminiApiKey === "string") {
+          geminiApiKey = saved.geminiApiKey;
+        }
       } catch (err) {}
     }
 
@@ -683,7 +694,8 @@
             favorites,
             recentIndices,
             listenHistory,
-            ytApiKey
+            ytApiKey,
+            geminiApiKey
           })
         );
       } catch (err) {}
@@ -912,18 +924,24 @@
       return "cozy";
     }
 
-    function updateChalkboardMood() {
+    async function updateChalkboardMood() {
       if (!listenHistory.length) {
         $("vibeBrewTitle").textContent = "House Blend · Waiting for First Pour";
         $("vibeSummaryText").textContent = "Toss a track into your cup and press ON—I’ll read your music taste right off the steam.";
         return;
       }
 
-      // 1. Jika baru 1 atau 2 lagu pertama: langsung pakai mood lagu pertama yang didengar
+      // 1. Jika baru 1 atau 2 lagu pertama: pakai lagu pertama yang didengar
       if (totalListenedCount < 3) {
         const firstIdx = listenHistory[listenHistory.length - 1];
         const firstTrack = TRACKS[firstIdx];
         if (!firstTrack) return;
+
+        if (geminiApiKey) {
+          await applyAiChalkboard([firstTrack], true);
+          return;
+        }
+
         const firstMood = firstTrack.mood || inferTrackMood(firstTrack.title);
         const profile = MOOD_PROFILES[firstMood] || MOOD_PROFILES.eclectic;
         $("vibeBrewTitle").textContent = profile.title;
@@ -936,11 +954,20 @@
         return;
       }
 
-      const lastThree = listenHistory.slice(0, 3);
+      const lastThreeTracks = listenHistory
+        .slice(0, 3)
+        .map((idx) => TRACKS[idx])
+        .filter(Boolean);
+
+      if (!lastThreeTracks.length) return;
+
+      if (geminiApiKey) {
+        await applyAiChalkboard(lastThreeTracks, false);
+        return;
+      }
+
       const counts = {};
-      lastThree.forEach((idx) => {
-        const track = TRACKS[idx];
-        if (!track) return;
+      lastThreeTracks.forEach((track) => {
         const m = track.mood || inferTrackMood(track.title);
         counts[m] = (counts[m] || 0) + 1;
       });
@@ -954,13 +981,49 @@
         }
       });
 
-      if (topCount <= 1) {
-        topMood = "eclectic";
-      }
-
+      if (topCount <= 1) topMood = "eclectic";
       const profile = MOOD_PROFILES[topMood] || MOOD_PROFILES.eclectic;
       $("vibeBrewTitle").textContent = profile.title;
       $("vibeSummaryText").textContent = profile.summary;
+    }
+
+    // Tambahkan fungsi helper ini tepat di bawah updateChalkboardMood()
+    async function applyAiChalkboard(tracksList, isFirstSingle) {
+      const songDesc = tracksList
+        .map((t) => `"${t.title}"${t.artist ? ` by ${t.artist}` : ""}`)
+        .join(", ");
+
+      const prompt = isFirstSingle
+        ? `You're a cozy, quirky coffee shop barista reading the customer's first song today: ${songDesc}. Invent a fun coffee drink special name ("title", max 5 words) and a playful, casual barista one-liner with light slang ("summary", max 22 words) matching the ACTUAL mood/vibe of that song. Return ONLY JSON: {"title":"...","summary":"..."}`
+        : `You're a cozy, quirky coffee shop barista summarizing the customer's last 3 songs: ${songDesc}. Invent a fun coffee drink special name ("title", max 5 words) and a playful, casual barista one-liner with light slang ("summary", max 24 words) capturing the ACTUAL vibe of those 3 songs together. Return ONLY JSON: {"title":"...","summary":"..."}`;
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json", temperature: 0.9 }
+            })
+          }
+        );
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const parsed = JSON.parse(rawText);
+        if (parsed.title && parsed.summary) {
+          $("vibeBrewTitle").textContent = parsed.title;
+          $("vibeSummaryText").textContent = parsed.summary;
+          return;
+        }
+      } catch (err) {}
+
+      // Fallback kalau request gagal / offline
+      const mood = tracksList[0].mood || inferTrackMood(tracksList[0].title);
+      const fallback = MOOD_PROFILES[mood] || MOOD_PROFILES.eclectic;
+      $("vibeBrewTitle").textContent = fallback.title;
+      $("vibeSummaryText").textContent = fallback.summary;
     }
 
     function renderPomodoro() {
@@ -1102,6 +1165,7 @@
 
     $("apiKeyModalBtn").addEventListener("click", () => {
       $("ytApiKeyInput").value = ytApiKey;
+      $("geminiApiKeyInput").value = geminiApiKey;
       $("apiModal").hidden = false;
     });
     $("closeApiModalBtn").addEventListener("click", () => {
@@ -1109,6 +1173,7 @@
     });
     $("saveApiKeyBtn").addEventListener("click", () => {
       ytApiKey = $("ytApiKeyInput").value.trim();
+      geminiApiKey = $("geminiApiKeyInput").value.trim();
       saveState();
       $("apiModal").hidden = true;
       showToast(ytApiKey ? "YouTube Data API key saved! Search anything up top." : "API key cleared.");
@@ -1116,6 +1181,8 @@
     $("clearApiKeyBtn").addEventListener("click", () => {
       ytApiKey = "";
       $("ytApiKeyInput").value = "";
+      geminiApiKey = "";
+      $("geminiApiKeyInput").value = "";
       saveState();
       $("apiModal").hidden = true;
       showToast("YouTube Data API key cleared.");
