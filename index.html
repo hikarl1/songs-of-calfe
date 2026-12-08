@@ -643,8 +643,8 @@
     let isPlaying = false;
     let elapsedSec = 0;
     let favorites = {};
-    let recentIndices = [0, 3, 6, 8, 4, 7, 11, 9];
-    let listenHistory = [0, 5, 9, 3, 0, 1, 8];
+    let recentIndices = [];
+    let listenHistory = [];
     let ytPlayer = null;
     let ytReady = false;
     let ytActiveForTrack = false;
@@ -716,27 +716,17 @@
       $("toastText").textContent = CAFE_NOTES[cafeNoteIdx];
     }
 
-    function fallbackThumbDataUri(seedIndex) {
-      const palettes = [
-        ["#e8833a", "#f3dcb0", "#5a3320"],
-        ["#5a3320", "#e8a85a", "#f3dcb0"],
-        ["#d9a066", "#3a2014", "#fff1d0"],
-        ["#7a4a2a", "#ffd873", "#e8833a"],
-        ["#f3dcb0", "#c8553a", "#5a3320"],
-        ["#3b5a4a", "#f3dcb0", "#e8b45a"]
-      ];
-      const p = palettes[seedIndex % palettes.length];
-      const mode = seedIndex % 3;
-      let inner = `<rect width="120" height="120" fill="${p[0]}"/>`;
-      if (mode === 0) {
-        inner += `<circle cx="60" cy="60" r="36" fill="${p[1]}"/><circle cx="60" cy="60" r="14" fill="${p[2]}"/>`;
-      } else if (mode === 1) {
-        inner += `<circle cx="84" cy="38" r="22" fill="${p[1]}"/><path d="M0 120V82Q36 58 66 82T120 76V120Z" fill="${p[2]}"/>`;
-      } else {
-        inner += `<rect y="22" width="120" height="16" fill="${p[1]}"/><rect y="52" width="120" height="16" fill="${p[2]}"/><rect y="82" width="120" height="16" fill="${p[1]}"/>`;
-      }
+    // Gambar kotak kosong dengan garis putus-putus
+    function blankJarDataUri(isMini = false) {
+      const inner = isMini
+        ? `<rect width="120" height="120" fill="#e6cfa3"/><rect x="14" y="14" width="92" height="92" rx="14" fill="none" stroke="#b0773f" stroke-width="4" stroke-dasharray="8 6"/>`
+        : `<rect width="120" height="120" fill="#e6cfa3"/><rect x="16" y="16" width="88" height="88" rx="14" fill="none" stroke="#b0773f" stroke-width="3.5" stroke-dasharray="7 6"/><circle cx="60" cy="54" r="12" fill="none" stroke="#8a5a32" stroke-width="3" opacity="0.5"/><path d="M40 86c5-12 35-12 40 0" fill="none" stroke="#8a5a32" stroke-width="3" stroke-linecap="round" opacity="0.5"/>`;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">${inner}</svg>`;
       return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    }
+
+    function fallbackThumbDataUri() {
+      return blankJarDataUri(false);
     }
 
     function starIconSvg(active) {
@@ -744,22 +734,41 @@
     }
 
     function renderSongJar(trackIdx) {
-      const t = TRACKS[trackIdx];
+      const t = typeof trackIdx === "number" ? TRACKS[trackIdx] : null;
+      const blank = blankJarDataUri(false);
+
+      // Kalau slot jar masih kosong, tampilkan kotak kosong & tulisan "--"
+      if (!t) {
+        return `
+          <div class="relative">
+            <div class="w-full text-center opacity-80 select-none">
+              <span class="jar-glass">
+                <span class="block aspect-square rounded-md overflow-hidden bg-[#e6cfa3]">
+                  <img src="${blank}" alt="Empty slot" class="w-full h-full object-cover" />
+                </span>
+              </span>
+              <span class="block mt-1.5 bg-[var(--cream-soft)] border border-[var(--brown)]/30 rounded-md px-1 py-1 text-[10.5px] font-bold leading-tight truncate text-[var(--brown)]/60">
+                --
+              </span>
+            </div>
+          </div>
+        `;
+      }
+
       const isFav = Boolean(favorites[t.id]);
-      const fb = fallbackThumbDataUri(trackIdx);
       return `
         <div class="relative">
           <button type="button" data-track="${trackIdx}" aria-label="Add ${t.title} to queue" class="jar-btn w-full text-center cursor-pointer bg-transparent border-0 p-0">
             <span class="jar-glass">
-              <span class="block aspect-square rounded-md overflow-hidden bg-[var(--brown)]">
-                <img src="${t.thumb}" alt="${t.title} cover" onerror="this.onerror=null;this.src='${fb}';" class="w-full h-full object-cover" />
+              <span class="block aspect-square rounded-md overflow-hidden bg-[#e6cfa3]">
+                <img src="${t.thumb || blank}" alt="${t.title} cover" onerror="this.onerror=null;this.src='${blank}';" class="w-full h-full object-cover" />
               </span>
             </span>
-            <span class="block mt-1.5 bg-[var(--cream-soft)] border border-[var(--brown)]/30 rounded-md px-1 py-1 text-[10.5px] font-bold leading-tight text-[var(--ink)] truncate">
+            <span class="block mt-1.5 bg-[var(--cream-soft)] border border-[var(--brown)]/30 rounded-md px-1 py-1 text-[10.5px] font-bold leading-tight truncate">
               ${t.title}
             </span>
           </button>
-          <button type="button" data-fav="${t.id}" aria-pressed="${isFav}" aria-label="Star ${t.title}" class="absolute -top-1 -right-1 w-6 h-6 rounded-full border-2 border-[var(--brown)] flex items-center justify-center cursor-pointer z-10 ${isFav ? "bg-[var(--glow)]" : "bg-[var(--cream-soft)]"}">
+          <button type="button" data-fav="${t.id}" aria-pressed="${isFav}" aria-label="Favorite ${t.title}" class="absolute -top-1 -right-1 w-6 h-6 rounded-full border-2 border-[var(--brown)] flex items-center justify-center cursor-pointer z-10 ${isFav ? "bg-[var(--glow)]" : "bg-[var(--cream-soft)]"}">
             ${starIconSvg(isFav)}
           </button>
         </div>
@@ -767,41 +776,48 @@
     }
 
     function renderShelves() {
-      let html = `<div class="shelf"><span class="shelf-label">Playlists</span><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">`;
+      const miniBlank = blankJarDataUri(true);
+      let html = `<div class="shelf"><span class="shelf-label">Playlists</span><div class="grid grid-cols-4 gap-2 mt-1">`;
+
       PLAYLISTS.forEach((pl, pIdx) => {
-        const fb = fallbackThumbDataUri(pIdx + 1);
+        const hasTracks = pl.indices && pl.indices.length > 0;
+        let mosaic = "";
+        for (let k = 0; k < 4; k++) {
+          const tIdx = hasTracks ? pl.indices[k % pl.indices.length] : null;
+          const tr = tIdx !== null ? TRACKS[tIdx] : null;
+          mosaic += `<span class="aspect-square overflow-hidden bg-[#e6cfa3]"><img src="${tr && tr.thumb ? tr.thumb : miniBlank}" alt="" onerror="this.onerror=null;this.src='${miniBlank}';" class="w-full h-full object-cover" /></span>`;
+        }
+
         html += `
-          <div>
-            <button type="button" data-playlist="${pIdx}" aria-label="Brew playlist ${pl.name}" class="jar-btn w-full text-center cursor-pointer bg-transparent border-0 p-0">
+          <div class="relative">
+            <button type="button" ${hasTracks ? `data-playlist="${pIdx}"` : "disabled"} aria-label="${hasTracks ? `Load playlist ${pl.name}` : "Empty playlist"}" class="jar-btn w-full text-center bg-transparent border-0 p-0 ${hasTracks ? "cursor-pointer" : "cursor-default opacity-85"}">
               <span class="jar-glass">
-                <span class="grid grid-cols-2 gap-0.5 aspect-square rounded-md overflow-hidden bg-[var(--brown)]">
-                  ${pl.indices
-                    .slice(0, 4)
-                    .map((idx, k) => {
-                      const tr = TRACKS[idx];
-                      const subFb = fallbackThumbDataUri(idx + k);
-                      return `<img src="${tr ? tr.thumb : fb}" alt="" onerror="this.onerror=null;this.src='${subFb}';" class="w-full h-full object-cover" />`;
-                    })
-                    .join("")}
-                </span>
+                <span class="grid grid-cols-2 aspect-square rounded-md overflow-hidden">${mosaic}</span>
               </span>
-              <span class="block mt-1.5 bg-[var(--cream-soft)] border border-[var(--brown)]/30 rounded-md px-1 py-1 text-[10.5px] font-extrabold leading-tight text-[var(--ink)] truncate">
+              <span class="block mt-1.5 bg-[var(--cream-soft)] border border-[var(--brown)]/30 rounded-md px-1 py-0.5 text-[10.5px] font-bold leading-tight truncate">
                 ${pl.name}
-                <span class="block text-[9.5px] font-semibold opacity-70">${pl.indices.length} tracks</span>
+                <small class="block font-semibold text-[9.5px] opacity-70">${hasTracks ? `${pl.indices.length} tracks` : "--"}</small>
               </span>
             </button>
           </div>
         `;
       });
+
       html += `</div></div>`;
 
+      // Render 2 rak bawah (masing-masing 4 jar, otomatis "--" kalau belum ada lagu)
       [0, 4].forEach((offset) => {
-        const slice = recentIndices.slice(offset, offset + 4);
-        html += `<div class="shelf">${offset === 0 ? '<span class="shelf-label">Recently Played</span>' : ""}<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">${slice.map(renderSongJar).join("")}</div></div>`;
+        html += `<div class="shelf">`;
+        if (offset === 0) html += `<span class="shelf-label">Recently Played</span>`;
+        html += `<div class="grid grid-cols-4 gap-2 mt-1">`;
+        for (let slot = 0; slot < 4; slot++) {
+          html += renderSongJar(recentIndices[offset + slot]);
+        }
+        html += `</div></div>`;
       });
 
       $("shelvesContainer").innerHTML = html;
-      renderFavoritesBar();
+      if (typeof renderFavorites === "function") renderFavorites();
     }
 
     function renderFavoritesBar() {
