@@ -379,7 +379,7 @@
           House Blend · Waiting for First Pour
         </div>
         <p id="vibeSummaryText" class="text-xs mt-1 leading-relaxed text-[#f3f0dc]/90 font-medium">
-          Toss a track into your cup and press ON and I’ll read your music taste right off the steam;)
+          Toss a track into your cup and press ON—I’ll read your music taste right off the steam.
         </p>
       </div>
     </section>
@@ -565,24 +565,17 @@
   <div id="apiModal" hidden class="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
     <div class="bg-[var(--cream)] border-[3px] border-[var(--brown)] rounded-2xl max-w-md w-full p-5 shadow-xl text-[var(--ink)]">
       <div class="flex items-center justify-between border-b-2 border-[var(--wood2)] pb-2.5 mb-3">
-        <h2 class="font-display text-xl text-[var(--brown)]">Connect API Keys</h2>
+        <h2 class="font-display text-xl text-[var(--brown)]">Connect YouTube API Key</h2>
         <button id="closeApiModalBtn" type="button" aria-label="Close modal" class="w-7 h-7 rounded-full bg-[var(--wood2)] text-[var(--cream)] font-extrabold cursor-pointer">
           X
         </button>
       </div>
       <p class="text-xs leading-relaxed mb-3 font-medium">
-        Paste your free <strong>YouTube Data API v3</strong> key for live search and/or a <strong>Gemini API</strong> key so the barista reads your real song mood. Keys stay in your browser’s <code>localStorage</code>.
+        Paste your free <strong>YouTube Data API v3</strong> key for live search inside the café. Your key stays safely in your browser’s <code>localStorage</code>.
       </p>
       <label class="block text-xs font-extrabold text-[var(--brown)] mb-1" for="ytApiKeyInput">YouTube Data API v3 Key</label>
       <input
         id="ytApiKeyInput"
-        type="password"
-        placeholder="AIzaSy..."
-        class="w-full font-bold text-xs px-3.5 py-2.5 rounded-xl border-2 border-[var(--brown)] bg-[var(--cream-soft)] text-[var(--ink)] mb-3"
-      />
-      <label class="block text-xs font-extrabold text-[var(--brown)] mb-1" for="geminiApiKeyInput">Gemini API Key (for AI Chalkboard)</label>
-      <input
-        id="geminiApiKeyInput"
         type="password"
         placeholder="AIzaSy..."
         class="w-full font-bold text-xs px-3.5 py-2.5 rounded-xl border-2 border-[var(--brown)] bg-[var(--cream-soft)] text-[var(--ink)] mb-3"
@@ -597,16 +590,12 @@
       </div>
     </div>
   </div>
-
   <script>
     const STORAGE_KEY = "songs_of_calfe_v2";
     const DEFAULT_TRACKS = [];
-
     let TRACKS = [...DEFAULT_TRACKS];
     let ytApiKey = "";
-    let geminiApiKey = "";
     let searchDebounceTimer = null;
-
     // 4 empty default playlist slots ("--")
     const PLAYLISTS = [
       { name: "--", cover: "", indices: [] },
@@ -614,34 +603,6 @@
       { name: "--", cover: "", indices: [] },
       { name: "--", cover: "", indices: [] }
     ];
-
-    const MOOD_PROFILES = {
-      rainy: {
-        title: "Cloudy Window & Caramel Drizzle",
-        summary: "Ahh, I see. You’re on THAT rainy-window, staring-into-the-void lofi wave nowadays, huh?"
-      },
-      morning: {
-        title: "Golden Hour Oat Latte",
-        summary: "Oh okay, main-character morning strut to the corner café? Sunbeams and acoustic grooves all day, huh?"
-      },
-      focus: {
-        title: "Double-Shot Midnight Espresso",
-        summary: "Locked-in academic weapon mode detected. Pure late-shift espresso beats—no distractions allowed, huh?"
-      },
-      sweet: {
-        title: "Brown Sugar Boba & Whipped Cream",
-        summary: "Sweet tooth activated! Nothing but sugary boba-shop grooves and zero bitterness in your cup today."
-      },
-      cozy: {
-        title: "Cinnamon Sweater Weather Brew",
-        summary: "Wrapped in a blanket with a warm mug kinda mood, huh? Soft nostalgia is carrying the whole queue."
-      },
-      eclectic: {
-        title: "Barista’s Mystery Signature Mix",
-        summary: "Chaotic good taste tbh—a little moody, a little sweet, a little locked-in. Somehow this house blend slaps."
-      }
-    };
-
     const SPEED_STEPS = [0.6, 0.8, 1.0, 1.35, 1.75];
     const ARC_CIRCUMFERENCE = 150.8;
 
@@ -673,16 +634,13 @@
         }
         if (Array.isArray(saved.listenHistory) && saved.listenHistory.length) {
           listenHistory = saved.listenHistory.filter((i) => TRACKS[i]).slice(0, 3);
+          totalListenedCount = listenHistory.length;
         }
         if (typeof saved.ytApiKey === "string") {
           ytApiKey = saved.ytApiKey;
         }
-        if (typeof saved.geminiApiKey === "string") {
-          geminiApiKey = saved.geminiApiKey;
-        }
       } catch (err) {}
     }
-
     function saveState() {
       try {
         const customTracks = TRACKS.slice(DEFAULT_TRACKS.length);
@@ -693,13 +651,11 @@
             favorites,
             recentIndices,
             listenHistory,
-            ytApiKey,
-            geminiApiKey
+            ytApiKey
           })
         );
       } catch (err) {}
     }
-
     let pomoTotalSec = 25 * 60;
     let pomoRemainingSec = 25 * 60;
     let pomoRunning = false;
@@ -726,17 +682,6 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
-
-    function inferTrackMood(title) {
-      const lower = (title || "").toLowerCase();
-      if (/rain|cloud|storm|sad|sleep|dream|chill|lofi|lo-fi|night|blue|slow|acoustic/.test(lower)) return "rainy";
-      if (/sun|morning|wake|coffee|latte|bloom|bright|happy|day|summer|light|upbeat/.test(lower)) return "morning";
-      if (/study|focus|work|jazz|piano|espresso|deep|code|beat|instrumental|rock|metal|indie/.test(lower)) return "focus";
-      if (/sweet|sugar|boba|milk|honey|soda|candy|pop|love|pink|cute|peach/.test(lower)) return "sweet";
-      if (/cozy|warm|tea|cinnamon|autumn|fall|blanket|home|soft/.test(lower)) return "cozy";
-      return "eclectic";
-    }
-
     function blankJarDataUri(isMini = false) {
       const inner = isMini
         ? '<rect width="120" height="120" fill="#e6cfa3"/><rect x="14" y="14" width="92" height="92" rx="14" fill="none" stroke="#b0773f" stroke-width="4" stroke-dasharray="8 6"/>'
@@ -786,7 +731,6 @@
       const r = s % 60;
       return `${m}:${r < 10 ? "0" : ""}${r}`;
     }
-
     function extractYtId(input) {
       const trimmed = input.trim();
       if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
@@ -922,115 +866,163 @@
         })
         .join("");
     }
+    function cleanSongQuery(title, artist) {
+      const cleanedTitle = (title || "")
+        .replace(/\(official.*?\)|\[official.*?\]|\(lyrics.*?\)|\[lyrics.*?\]|\(audio.*?\)|\[audio.*?\]|\(mv\)|\[mv\]|official music video|lyric video/gi, "")
+        .replace(/[|•].*$/, "")
+        .trim();
+      const cleanedArtist = (artist || "")
+        .replace(/\s*-\s*Topic$/i, "")
+        .replace(/VEVO$/i, "")
+        .replace(/Official$/i, "")
+        .trim();
+      const ignoreArtist = !cleanedArtist || /custom pour|youtube/i.test(cleanedArtist);
+      return ignoreArtist ? cleanedTitle : `${cleanedTitle} ${cleanedArtist}`;
+    }
+    async function fetchTrackMetadata(track) {
+      if (track.meta) return track.meta;
+      const fallbackArtist = (track.artist || "Mystery Artist")
+        .replace(/\s*-\s*Topic$/i, "")
+        .replace(/VEVO$/i, "")
+        .trim();
+      const query = cleanSongQuery(track.title, track.artist);
+      try {
+        const res = await fetch(
+          `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=1`
+        );
+        const data = await res.json();
+        const hit = data && Array.isArray(data.results) ? data.results[0] : null;
+        if (hit) {
+          const year = hit.releaseDate ? Number(hit.releaseDate.slice(0, 4)) : null;
+          const decade = year ? `${Math.floor(year / 10) * 10}s` : "";
+          track.meta = {
+            artist: hit.artistName || fallbackArtist,
+            genre: hit.primaryGenreName || "Indie",
+            decade,
+            trackName: hit.trackName || track.title
+          };
+          saveState();
+          return track.meta;
+        }
+      } catch (err) {}
+      track.meta = {
+        artist: fallbackArtist || "House Guest",
+        genre: "Eclectic",
+        decade: "",
+        trackName: track.title
+      };
+      return track.meta;
+    }
+    function buildBaristaCallout(metas, isSingle) {
+      const m0 = metas[0];
+      const g = (m0.genre || "Eclectic").toLowerCase();
+      const artist = m0.artist;
+      const decadeTag = m0.decade ? `${m0.decade} ` : "";
 
+      if (isSingle) {
+        if (/rock|metal|punk|grunge|alternative/.test(g)) {
+          return {
+            title: `Double-Shot ${decadeTag}${m0.genre} Espresso`,
+            summary: `Main-character angst detected. Blasting ${artist} like you’re starring in a rainy ${decadeTag || "indie "}music video, huh?`
+          };
+        }
+        if (/r&b|soul|hip-hop|rap/.test(g)) {
+          return {
+            title: `Velvet ${m0.genre} Cold Brew`,
+            summary: `Oh okay, smooth ${artist} runs in the queue? Say less—you’re definitely romanticizing your whole life right now.`
+          };
+        }
+        if (/k-pop|j-pop|pop|dance/.test(g)) {
+          return {
+            title: `Sparkling ${decadeTag}${m0.genre} Fizz`,
+            summary: `Putting on ${artist} right out the gate?! Zero skips, full main-pop-girl energy in the café today, huh?`
+          };
+        }
+        if (/jazz|classical|instrumental|soundtrack|ambient/.test(g)) {
+          return {
+            title: `Midnight ${m0.genre} Pour-Over`,
+            summary: `Locked-in academic weapon mode with ${artist} on deck. Pure focus fuel—no distractions allowed, huh?`
+          };
+        }
+        if (/indie|singer|folk|acoustic/.test(g)) {
+          return {
+            title: `Iced ${m0.genre} & Yearning Cortado`,
+            summary: `Drowning in ${artist} feelings already? Who hurt you, bestie—here’s an extra shot of caramel on the house.`
+          };
+        }
+        return {
+          title: `${artist}’s ${decadeTag}Signature Roast`,
+          summary: `Starting the shift with ${artist}? Bold choice tbh—let’s see what else you’re brewing today.`
+        };
+      }
+
+      const artists = metas.map((m) => m.artist);
+      const genres = metas.map((m) => m.genre);
+      const uniqueArtists = [...new Set(artists)];
+      const uniqueGenres = [...new Set(genres)];
+
+      if (uniqueArtists.length === 1) {
+        return {
+          title: `Triple-Shot ${uniqueArtists[0]} Obsession`,
+          summary: `3 ${uniqueArtists[0]} tracks back-to-back?! Okay we get it, you’re down bad for their discography.`
+        };
+      }
+      if (uniqueGenres.length === 1) {
+        return {
+          title: `Pure ${uniqueGenres[0]} House Blend`,
+          summary: `Three ${uniqueGenres[0]} pours in a row (${artists.join(", ")})? You definitely have a type, huh?`
+        };
+      }
+      if (uniqueGenres.length >= 3) {
+        return {
+          title: `Chaotic Good Barista Mystery Mix`,
+          summary: `Jumping from ${genres[2]} to ${genres[1]} to ${genres[0]} in 3 songs is wild—musical whiplash, yet it slaps.`
+        };
+      }
+      return {
+        title: `${uniqueGenres[0]} & ${uniqueGenres[1]} Half-Caf`,
+        summary: `Rotating ${artists.join(" → ")}? Lowkey elite taste—equal parts vibes and main-character energy.`
+      };
+    }
     async function updateChalkboardMood() {
       if (!listenHistory.length) {
         $("vibeBrewTitle").textContent = "House Blend · Waiting for First Pour";
         $("vibeSummaryText").textContent = "Toss a track into your cup and press ON—I’ll read your music taste right off the steam.";
         return;
       }
-
-      // 1. First 1–2 listens: match the very first track played
+      // 1. First 1–2 listens: read the very first track played
       if (totalListenedCount < 3) {
         const firstIdx = listenHistory[listenHistory.length - 1];
         const firstTrack = TRACKS[firstIdx];
         if (!firstTrack) return;
-
-        if (geminiApiKey) {
-          await applyAiChalkboard([firstTrack], true);
-          return;
-        }
-
-        const firstMood = firstTrack.mood || inferTrackMood(firstTrack.title);
-        const profile = MOOD_PROFILES[firstMood] || MOOD_PROFILES.eclectic;
-        $("vibeBrewTitle").textContent = profile.title;
-        $("vibeSummaryText").textContent = profile.summary;
+        $("vibeBrewTitle").textContent = "Sniffing the beans...";
+        $("vibeSummaryText").textContent = `Checking who made "${firstTrack.title}"...`;
+        const meta = await fetchTrackMetadata(firstTrack);
+        const callout = buildBaristaCallout([meta], true);
+        $("vibeBrewTitle").textContent = callout.title;
+        $("vibeSummaryText").textContent = callout.summary;
         return;
       }
-
       // 2. From 3 listens onward: update every 3rd track (3rd, 6th, 9th, etc.)
       if (totalListenedCount % 3 !== 0) {
         return;
       }
-
       const lastThreeTracks = listenHistory
         .slice(0, 3)
         .map((idx) => TRACKS[idx])
         .filter(Boolean);
-
       if (!lastThreeTracks.length) return;
-
-      if (geminiApiKey) {
-        await applyAiChalkboard(lastThreeTracks, false);
-        return;
-      }
-
-      const counts = {};
-      lastThreeTracks.forEach((track) => {
-        const m = track.mood || inferTrackMood(track.title);
-        counts[m] = (counts[m] || 0) + 1;
-      });
-
-      let topMood = "eclectic";
-      let topCount = 0;
-      Object.entries(counts).forEach(([moodKey, count]) => {
-        if (count > topCount) {
-          topCount = count;
-          topMood = moodKey;
-        }
-      });
-
-      if (topCount <= 1) {
-        topMood = "eclectic";
-      }
-
-      const profile = MOOD_PROFILES[topMood] || MOOD_PROFILES.eclectic;
-      $("vibeBrewTitle").textContent = profile.title;
-      $("vibeSummaryText").textContent = profile.summary;
+      $("vibeBrewTitle").textContent = "Analyzing your last 3 pours...";
+      $("vibeSummaryText").textContent = "Checking the artists & genres in your cup...";
+      const metas = await Promise.all(lastThreeTracks.map((t) => fetchTrackMetadata(t)));
+      const callout = buildBaristaCallout(metas, false);
+      $("vibeBrewTitle").textContent = callout.title;
+      $("vibeSummaryText").textContent = callout.summary;
     }
-
-    async function applyAiChalkboard(tracksList, isFirstSingle) {
-      const songDesc = tracksList
-        .map((t) => `"${t.title}"${t.artist ? ` by ${t.artist}` : ""}`)
-        .join(", ");
-
-      const prompt = isFirstSingle
-        ? `You're a cozy, quirky coffee shop barista reading the customer's first song today: ${songDesc}. Invent a fun coffee drink special name ("title", max 5 words) and a playful, casual barista one-liner with light slang ("summary", max 22 words) matching the ACTUAL mood/vibe of that song. Return ONLY JSON: {"title":"...","summary":"..."}`
-        : `You're a cozy, quirky coffee shop barista summarizing the customer's last 3 songs: ${songDesc}. Invent a fun coffee drink special name ("title", max 5 words) and a playful, casual barista one-liner with light slang ("summary", max 24 words) capturing the ACTUAL vibe of those 3 songs together. Return ONLY JSON: {"title":"...","summary":"..."}`;
-
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: "application/json", temperature: 0.9 }
-            })
-          }
-        );
-        const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        const parsed = JSON.parse(rawText);
-        if (parsed.title && parsed.summary) {
-          $("vibeBrewTitle").textContent = parsed.title;
-          $("vibeSummaryText").textContent = parsed.summary;
-          return;
-        }
-      } catch (err) {}
-
-      const mood = tracksList[0].mood || inferTrackMood(tracksList[0].title);
-      const fallback = MOOD_PROFILES[mood] || MOOD_PROFILES.eclectic;
-      $("vibeBrewTitle").textContent = fallback.title;
-      $("vibeSummaryText").textContent = fallback.summary;
-    }
-
     function syncPlayerUI() {
       const app = $("app");
       app.classList.toggle("playing", isPlaying);
       app.classList.toggle("empty", currentSlot < 0);
-
       const badge = $("modeBadge");
       if (currentSlot < 0) {
         badge.textContent = "Standby";
@@ -1039,10 +1031,8 @@
       } else {
         badge.textContent = "Paused";
       }
-
       const tr = currentSlot >= 0 && queue[currentSlot] !== null ? TRACKS[queue[currentSlot]] : null;
       $("cassetteLabel").textContent = tr ? tr.title.slice(0, 22) : "Pick a vibe";
-
       if (!tr) {
         $("nowPlayingText").textContent = "Cup’s empty, fam.";
         $("timeArc").setAttribute("stroke-dashoffset", String(ARC_CIRCUMFERENCE));
@@ -1054,7 +1044,6 @@
         $("timeArc").setAttribute("stroke-dashoffset", (ARC_CIRCUMFERENCE * remainingRatio).toFixed(1));
       }
     }
-
     function applyVolumeAndSpeed() {
       const volStep = Number($("volSlider").value);
       const spdStep = Number($("spdSlider").value);
@@ -1175,11 +1164,11 @@
               if (info && info.title) {
                 TRACKS[existingIdx].title = info.title;
                 if (info.author_name) TRACKS[existingIdx].artist = info.author_name;
-                TRACKS[existingIdx].mood = inferTrackMood(info.title);
                 saveState();
                 renderShelves();
                 renderSlots();
                 syncPlayerUI();
+                updateChalkboardMood();
               }
             })
             .catch(() => {});
@@ -1308,6 +1297,39 @@
         .join("");
     }
 
+    function syncPlayerUI() {
+      const appEl = $("app");
+      const activeTrack =
+        currentSlot >= 0 && currentSlot < queue.length && queue[currentSlot] !== null
+          ? TRACKS[queue[currentSlot]]
+          : null;
+
+      if (appEl) {
+        appEl.classList.toggle("playing", isPlaying && !!activeTrack);
+        appEl.classList.toggle("empty", !activeTrack);
+      }
+
+      if (!activeTrack) {
+        $("cassetteLabel").textContent = "Pick a vibe";
+        $("nowPlayingText").textContent = "Cup’s empty, fam.";
+        $("modeBadge").textContent = "Standby";
+        $("timeArc").setAttribute("stroke-dashoffset", String(ARC_CIRCUMFERENCE));
+        return;
+      }
+
+      const shortTitle =
+        activeTrack.title.length > 18 ? `${activeTrack.title.slice(0, 17)}…` : activeTrack.title;
+      $("cassetteLabel").textContent = shortTitle;
+      $("nowPlayingText").textContent = `${isPlaying ? "Brewing" : "Paused"}: ${activeTrack.title} (${formatTime(
+        elapsedSec
+      )} / ${formatTime(activeTrack.duration || 180)})`;
+      $("modeBadge").textContent = isPlaying ? "Brewing" : "Paused";
+
+      const dur = activeTrack.duration && activeTrack.duration > 0 ? activeTrack.duration : 180;
+      const remainingRatio = Math.max(0, Math.min(1, 1 - elapsedSec / dur));
+      $("timeArc").setAttribute("stroke-dashoffset", (ARC_CIRCUMFERENCE * remainingRatio).toFixed(1));
+    }
+
     function renderPomodoro() {
       const m = Math.floor(pomoRemainingSec / 60);
       const s = pomoRemainingSec % 60;
@@ -1319,7 +1341,6 @@
         ? "done! sip up!"
         : "so warm!";
     }
-
     // Event bindings
     $("toastNextBtn").addEventListener("click", () => {
       noteIndex = (noteIndex + 1) % CAFE_NOTES.length;
@@ -1375,7 +1396,6 @@
             artist,
             duration: 180,
             ytId: vid,
-            mood: inferTrackMood(title),
             thumb
           });
           idx = TRACKS.length - 1;
@@ -1396,36 +1416,27 @@
 
     $("apiKeyModalBtn").addEventListener("click", () => {
       $("ytApiKeyInput").value = ytApiKey;
-      $("geminiApiKeyInput").value = geminiApiKey;
       $("apiModal").hidden = false;
     });
-
     $("closeApiModalBtn").addEventListener("click", () => {
       $("apiModal").hidden = true;
     });
-
     $("apiModal").addEventListener("click", (e) => {
       if (e.target === $("apiModal")) $("apiModal").hidden = true;
     });
-
     $("saveApiKeyBtn").addEventListener("click", () => {
       ytApiKey = $("ytApiKeyInput").value.trim();
-      geminiApiKey = $("geminiApiKeyInput").value.trim();
       saveState();
       $("apiModal").hidden = true;
-      showToast("API keys saved locally! Ready to search & read vibes.");
+      showToast("YouTube API key saved locally! Live search is ready.");
     });
-
     $("clearApiKeyBtn").addEventListener("click", () => {
       ytApiKey = "";
-      geminiApiKey = "";
       $("ytApiKeyInput").value = "";
-      $("geminiApiKeyInput").value = "";
       saveState();
       $("apiModal").hidden = true;
-      showToast("Saved API keys cleared.");
+      showToast("Saved YouTube API key cleared.");
     });
-
     $("shelvesContainer").addEventListener("click", (e) => {
       const favBtn = e.target.closest("[data-fav]");
       if (favBtn) {
@@ -1436,7 +1447,6 @@
         renderShelves();
         return;
       }
-
       const trackBtn = e.target.closest("[data-track]");
       if (trackBtn) {
         const idx = Number(trackBtn.dataset.track);
@@ -1445,7 +1455,6 @@
         else showToast(`Added "${TRACKS[idx].title}" to slot #${slot + 1}.`);
         return;
       }
-
       const plBtn = e.target.closest("[data-playlist]");
       if (plBtn) {
         const pl = PLAYLISTS[Number(plBtn.dataset.playlist)];
